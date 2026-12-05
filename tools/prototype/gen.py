@@ -17,7 +17,7 @@ PARAMS = {
 
 @dataclass
 class Note:
-    t: float; end: float; type: int; x: float; line: int; fake: int = 0
+    t: float; end: float; type: int; x: float; line: int; fake: int = 0; above: bool = True
 # type: 1 tap 2 hold 3 flick 4 drag
 
 
@@ -260,8 +260,11 @@ def build_notes(chosen, a, p, phi, P, dur, seed, choreo_ch):
                 end = phi + (ph.t1 - 1.0) * P - 0.05
                 if end - t < 0.25: typ = 1; end = t
         else: end = t
-        rel = p.lanes[lane] * ph.lane_scale - choreo_ch['tracks'][line].x.at(b)
-        return Note(t, end, typ, max(-640.0, min(640.0, rel)), line)
+        tk = choreo_ch['tracks'][line]
+        c = math.cos(math.radians(tk.rot.at(b)))
+        # 补偿线的位置使音符落在固定轨道; 线翻转到另一侧 (余弦为负) 时左右反向, 保持轨道的屏幕位置
+        rel = (p.lanes[lane] * ph.scale_at(b) - tk.x.at(b)) * (1.0 if c >= 0 else -1.0)
+        return Note(t, end, typ, max(-640.0, min(640.0, rel)), line, 0, not ph.reverse)
     for i, c in enumerate(chosen):
         notes.append(place(c['t'], ends[i], types[i], lane_of[i]))
     # chords
@@ -299,7 +302,7 @@ def make_chart(a, p, dur, seed=7):
     cands = features(a, dur, p.thr)
     chosen = select(cands, a, p, phi, P, dur)
     tb = lambda t: t / phi if t < phi else 1.0 + (t - phi) / P
-    cho = choreo.build(a['rms'], FPS, p, phi, P, dur, np.random.default_rng(seed + 101), a['bpm'], tb, [tb(c['t']) for c in chosen])
+    cho = choreo.build(a['rms'], FPS, p, phi, P, dur, np.random.default_rng(seed + 101 + int(a['bpm'] * 100) + int(dur * 10)), a['bpm'], tb, [tb(c['t']) for c in chosen])
     notes = build_notes(chosen, a, p, phi, P, dur, seed, cho)
     diff, lvl = level_of(notes, dur)
     return dict(p=p, notes=notes, choreo=cho, bpm=a['bpm'], phi=phi, P=P, dur=dur, difficulty=diff, level=lvl)

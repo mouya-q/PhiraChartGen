@@ -274,12 +274,15 @@ object AiEnhancer {
 你要为需要改变默认做法的乐句给出编排. 默认: 风格 STEADY, 密度 1.0, 自动特效.
 
 设计库 (来自真人高难度谱的统计):
-- 真人谱的音符几乎都落在一条稳定的主线上, 视觉效果主要由不带音符的装饰线提供, 所以大多数乐句应保持 STEADY.
-- style 可选: STEADY (主线每 2 拍轻微倾斜回弹), PULSE (能量高时主线每拍下沉, 配合底鼓), SPLIT (拆成左右两条线, 仅高难度), SPIN (整体旋转, 仅高难度).
-- SPLIT 与 SPIN 是少见的大动作: 全曲不超过乐句总数的六分之一, 且两次之间至少隔 3 个乐句, 只用在最强的高潮段.
-- effects 可选: SWEEPERS (近竖直的细线每 2 拍从两侧扫入并随拍闪烁, 常用于开头和重复的高潮段), WHOOSH (能量骤升的段落开头成对对称扫线, 约 2 拍), ECHO (从主线向下扩散淡出的回声线, 用于鼓点密集的高潮段).
+- 真人谱的音符几乎都落在一条稳定的主线上, 视觉效果主要由不带音符的装饰线和少量花样提供, 所以大多数乐句应保持 STEADY.
+- style 可选: STEADY (主线每 2 拍轻微倾斜回弹), PULSE (能量高时主线每拍下沉并弹性抖动, 配合底鼓).
+- 大动作 (仅高难度, 全曲不超过乐句总数的四分之一, 两次之间至少隔 2 到 3 个乐句, 只用在最强的高潮段):
+  SPLIT (拆成左右两条线), SPIN (整体旋转), FLIP90 (突然翻转 90 度, 音符从侧面来, 最后甩回), FLIP180 (整条线翻到上方, 音符从下方升起), REVERSE (音符改为从判定线下方来).
+  每个大动作都要用在不同的地方, 不要重复同一种, 让整首歌有变化.
+- effects 可选: SWEEPERS (近竖直的细线每 2 拍从两侧扫入并随拍闪烁, 常用于开头和重复的高潮段), WHOOSH (能量骤升的段落开头成对对称扫线, 约 2 拍), ECHO (从主线向下扩散淡出的回声线, 用于鼓点密集的高潮段), WINDMILL (三条线绕中心旋转的风车, 只用在全曲最强的段落).
 - 安静段不加特效. 特效集中在开头, 能量骤升处与高潮段, 同一乐句最多 2 个.
 - density 是音符密度倍率, 范围 0.4 到 1.5: 安静与过渡段 0.5 到 0.9, 高潮段 1.1 到 1.4.
+- 入场, 离场与乐句末尾的小花样由程序自动编排, 你不需要指定.
 - 只能使用以上名称, 不要发明新的.
 
 只输出一个 JSON 对象, 不要任何解释, 不要代码块标记. 格式:
@@ -289,7 +292,7 @@ object AiEnhancer {
 参考示例. 输入:
 {"bpm":150,"phrases":[{"i":0,"e":0.2,"o":3},{"i":1,"e":0.3,"o":6},{"i":2,"e":0.6,"o":14},{"i":3,"e":0.65,"o":16},{"i":4,"e":0.95,"o":30},{"i":5,"e":0.9,"o":28},{"i":6,"e":0.35,"o":8},{"i":7,"e":0.3,"o":7},{"i":8,"e":0.7,"o":18},{"i":9,"e":1.0,"o":34},{"i":10,"e":1.0,"o":36},{"i":11,"e":0.4,"o":9}]}
 输出:
-{"phrases":[{"i":0,"density":0.5,"effects":["SWEEPERS"]},{"i":1,"density":0.7},{"i":2,"density":0.9},{"i":3,"style":"PULSE"},{"i":4,"style":"PULSE","density":1.2,"effects":["WHOOSH","SWEEPERS"]},{"i":5,"style":"PULSE","density":1.3,"effects":["ECHO"]},{"i":6,"density":0.6},{"i":7,"density":0.6},{"i":8,"style":"PULSE","density":1.0},{"i":9,"style":"SPIN","density":1.3,"effects":["WHOOSH","ECHO"]},{"i":10,"style":"PULSE","density":1.4,"effects":["ECHO"]},{"i":11,"density":0.5}]}
+{"phrases":[{"i":0,"density":0.5,"effects":["SWEEPERS"]},{"i":1,"density":0.7},{"i":2,"density":0.9},{"i":3,"style":"PULSE"},{"i":4,"style":"PULSE","density":1.2,"effects":["WHOOSH","SWEEPERS"]},{"i":5,"style":"PULSE","density":1.3,"effects":["ECHO"]},{"i":6,"density":0.6},{"i":7,"density":0.6},{"i":8,"style":"PULSE","density":1.0},{"i":9,"style":"FLIP90","density":1.3,"effects":["WHOOSH","ECHO"]},{"i":10,"style":"PULSE","density":1.4,"effects":["ECHO","WINDMILL"]},{"i":11,"density":0.5}]}
 """.trimIndent()
 
     private fun phraseStartSec(a: AnalysisResult, i: Int): Double {
@@ -371,6 +374,9 @@ object AiEnhancer {
         "PULSE", "BOUNCE" -> PhraseStyle.PULSE
         "SPLIT" -> PhraseStyle.SPLIT
         "SPIN" -> PhraseStyle.SPIN
+        "FLIP90", "FLIP_90", "FLIP-90" -> PhraseStyle.FLIP90
+        "FLIP180", "FLIP_180", "FLIP-180", "UPSIDEDOWN" -> PhraseStyle.FLIP180
+        "REVERSE", "BELOW" -> PhraseStyle.REVERSE
         else -> null
     }
 
@@ -378,6 +384,7 @@ object AiEnhancer {
         "SWEEPERS", "SWEEP", "FLASH" -> EffectType.SWEEPERS
         "WHOOSH", "BURST" -> EffectType.WHOOSH
         "ECHO", "RIPPLE" -> EffectType.ECHO
+        "WINDMILL", "FAN" -> EffectType.WINDMILL
         else -> null
     }
 

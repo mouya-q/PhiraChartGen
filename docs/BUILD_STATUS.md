@@ -88,3 +88,17 @@ Android SDK. 最近一次全绿运行是
 
 **未验证**: Kotlin 编译与单元测试, Rust 编译与测试, Kotlin 与 Rust 的对照测试, 以及所有界面改动在真机上的效果
 
+## 第四轮更新 (花样库, 预览重写, 打击音效)
+
+**以下改动尚未经过 CI 编译与测试**:
+
+| 范围 | 内容 |
+| --- | --- |
+| `core` | `Choreography.kt` 重写 (花样库), `Generator.kt` 轨道补偿与音符属性, `Model.kt`, `Formats.kt` (三种格式的 above), `ai/Ai.kt` 词汇表, 测试 |
+| `app` | `ui/Preview.kt` 重写, 新增 `ui/NoteSprites.kt` 与 `media/HitSounds.kt` |
+| `tools/prototype` | 编排原型升级到 v3, 样例包重新生成 |
+
+**已验证** (Python 原型, 非 Kotlin): 10 首真实歌曲 x 4 个难度共 25632 个音符, 全部落在屏幕内且位于可见的承载线上, 通道首尾相接且数值连续, 左右平衡 39/37; 12 个样例包通过校验脚本
+
+**未验证**: Kotlin 编译与测试, 预览的画面与手感, 打击音效的听感, Rust 模块
+

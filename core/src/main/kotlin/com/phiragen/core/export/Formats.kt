@@ -144,7 +144,7 @@ object RpeExporter {
     }
 
     private fun noteJson(chart: Chart, n: Note): JsonObject = buildJsonObject {
-        put("above", 1)
+        put("above", if (n.above) 1 else 2)
         put("alpha", 255)
         put("startTime", beatTriple(chart.beatOf(n.time)))
         put("endTime", beatTriple(chart.beatOf(if (n.type == NoteType.HOLD) n.endTime else n.time)))
@@ -174,7 +174,7 @@ internal object Sampling {
             val a = list[i]
             val b = list[i + 1]
             val varying = channels.any { c -> abs(c.at(a) - c.at(b)) > 1e-9 || c.segs.any { it.easing != 1 && it.start < b && it.end > a && it.from != it.to } }
-            val count = if (varying) Math.ceil((b - a) * 1.5).toInt().coerceIn(2, 12) else 1
+            val count = if (varying) Math.ceil((b - a) * 8.0).toInt().coerceIn(2, 16) else 1
             for (k in 0 until count) out.add(Piece(a + (b - a) * k / count, a + (b - a) * (k + 1) / count))
         }
         return out
@@ -204,20 +204,18 @@ object OfficialExporter {
                     val t = chart.choreography.tracks[li]
                     add(buildJsonObject {
                         put("bpm", Math.round(chart.bpm * 1e6) / 1e6)
-                        putJsonArray("notesAbove") {
-                            for (n in chart.notes.filter { it.line == li }) {
-                                add(buildJsonObject {
-                                    put("type", n.type.id)
-                                    put("time", Math.round(n.time / unit).toInt())
-                                    val hold = if (n.type == NoteType.HOLD) (n.endTime - n.time) / unit else 0.0
-                                    put("holdTime", Math.round(hold * 1000.0) / 1000.0)
-                                    put("positionX", Math.round(n.x / 75.9375 * 10000.0) / 10000.0)
-                                    put("speed", 1.0)
-                                    put("floorPosition", Math.round(speed * n.time * 10000.0) / 10000.0)
-                                })
-                            }
+                        val lineNotes = chart.notes.filter { it.line == li }
+                        fun noteObj(n: Note) = buildJsonObject {
+                            put("type", n.type.id)
+                            put("time", Math.round(n.time / unit).toInt())
+                            val hold = if (n.type == NoteType.HOLD) (n.endTime - n.time) / unit else 0.0
+                            put("holdTime", Math.round(hold * 1000.0) / 1000.0)
+                            put("positionX", Math.round(n.x / 75.9375 * 10000.0) / 10000.0)
+                            put("speed", 1.0)
+                            put("floorPosition", Math.round(speed * n.time * 10000.0) / 10000.0)
                         }
-                        putJsonArray("notesBelow") {}
+                        putJsonArray("notesAbove") { for (n in lineNotes.filter { it.above }) add(noteObj(n)) }
+                        putJsonArray("notesBelow") { for (n in lineNotes.filter { !it.above }) add(noteObj(n)) }
                         putJsonArray("speedEvents") {
                             add(buildJsonObject {
                                 put("startTime", 0)
@@ -301,9 +299,9 @@ object PecExporter {
             val b = chart.beatOf(n.time)
             if (n.type == NoteType.HOLD) {
                 sb.append("n2 ${n.line} ").append(fmt(b)).append(' ').append(fmt(chart.beatOf(n.endTime)))
-                    .append(' ').append(fmt(x)).append(" 1 0\n")
+                    .append(' ').append(fmt(x)).append(if (n.above) " 1 0\n" else " 2 0\n")
             } else {
-                sb.append("n${n.type.id} ${n.line} ").append(fmt(b)).append(' ').append(fmt(x)).append(" 1 0\n")
+                sb.append("n${n.type.id} ${n.line} ").append(fmt(b)).append(' ').append(fmt(x)).append(if (n.above) " 1 0\n" else " 2 0\n")
             }
             sb.append("# 1.00\n& 1.00\n")
         }

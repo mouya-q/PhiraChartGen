@@ -332,6 +332,40 @@ class GeneratorTest {
     }
 
     @Test
+    fun flipAndReverseCuesAreHonoredAndFlagNotes() {
+        val g = com.phiragen.core.chart.Guidance(
+            emptyList(),
+            mapOf(
+                1 to com.phiragen.core.chart.PhraseCue(style = com.phiragen.core.chart.PhraseStyle.FLIP90),
+                4 to com.phiragen.core.chart.PhraseCue(style = com.phiragen.core.chart.PhraseStyle.REVERSE),
+                7 to com.phiragen.core.chart.PhraseCue(style = com.phiragen.core.chart.PhraseStyle.FLIP180),
+            ),
+        )
+        val c = ChartGenerator.generate(analysis, DifficultyProfile.AT, GenerationOptions(guidance = g))
+        val styles = c.choreography.phrases.map { it.style }
+        assertEquals(com.phiragen.core.chart.PhraseStyle.FLIP90, styles[1])
+        assertEquals(com.phiragen.core.chart.PhraseStyle.REVERSE, styles[4])
+        for (n in c.notes) {
+            val ph = c.choreography.phraseAt(c.beatOf(n.time))
+            assertEquals(!ph.reverse, n.above)
+        }
+    }
+
+    @Test
+    fun richChartsUseSeveralDifferentTricks() {
+        val tricks = HashSet<String>()
+        val a = TestAudio.analyze(TestAudio.synth(durationSec = 120.0))
+        for (seed in 1L..6L) {
+            val c = ChartGenerator.generate(a, DifficultyProfile.AT, GenerationOptions(seed = seed))
+            for (ph in c.choreography.phrases) {
+                tricks.add(ph.style.name)
+                ph.accent?.let { tricks.add("accent-" + it.name) }
+            }
+        }
+        assertTrue(tricks.size >= 4, "tricks=$tricks")
+    }
+
+    @Test
     fun cuesCannotForceBigMovesOnEasyCharts() {
         val g = com.phiragen.core.chart.Guidance(
             emptyList(),
@@ -561,6 +595,15 @@ class AiTest {
         assertTrue(AiConfig("ftp://x", "k", "m").validate() != null)
         assertTrue(AiConfig("https://a.b/v1", "", "m").validate() != null)
         assertEquals(null, cfg.validate())
+    }
+
+    @Test
+    fun parsesNewStyleAndEffectNames() {
+        val reply = """{"phrases":[{"i":1,"style":"flip180","effects":["windmill"]},{"i":2,"style":"REVERSE"}]}"""
+        val g = AiEnhancer.parseGuidance(reply, analysis)
+        assertEquals(com.phiragen.core.chart.PhraseStyle.FLIP180, g.phrases[1]!!.style)
+        assertEquals(setOf(com.phiragen.core.chart.EffectType.WINDMILL), g.phrases[1]!!.effects)
+        assertEquals(com.phiragen.core.chart.PhraseStyle.REVERSE, g.phrases[2]!!.style)
     }
 
     @Test

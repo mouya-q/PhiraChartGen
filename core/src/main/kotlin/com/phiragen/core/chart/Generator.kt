@@ -38,6 +38,9 @@ enum class EffectType {
     WHOOSH,
     /** 向下扩散并淡出的回声线 */
     ECHO,
+
+    /** 三条线绕屏幕中心旋转的风车 */
+    WINDMILL,
 }
 
 /** 针对一个乐句 (8 拍) 的编排建议, 字段为空表示沿用离线规则 */
@@ -78,7 +81,7 @@ object ChartGenerator {
         if (chosen.isEmpty()) throw AnalysisException("没有检测到足够的节奏起伏, 请换一段节奏更明显的音频")
         val toBeat = { s: Double -> if (s < phi) s / phi else 1.0 + (s - phi) / beat }
         val noteBeats = DoubleArray(chosen.size) { toBeat(chosen[it].time) }
-        val choreo = ChoreographyBuilder.build(a, profile, phi, beat, dur, a.bpm, Random(options.seed + 101), toBeat, noteBeats, options.guidance)
+        val choreo = ChoreographyBuilder.build(a, profile, phi, beat, dur, a.bpm, Random(options.seed + 101 + (a.bpm * 100).toLong() + (dur * 10).toLong()), toBeat, noteBeats, options.guidance)
         val built = buildNotes(chosen, a, profile, phi, beat, dur, options, choreo, toBeat)
         val (value, level) = estimateLevel(built, dur)
         return Chart(profile, built, a.bpm, phi, dur, value, level, choreo, options.noteSpeed)
@@ -365,8 +368,11 @@ object ChartGenerator {
                     if (end - time < 0.25) { t = NoteType.TAP; end = time }
                 }
             } else end = time
-            val rel = p.lanes[lane] * ph.laneScale - choreo.tracks[line].x.at(b)
-            return Note(time, end, t, rel.coerceIn(-640.0, 640.0), line)
+            val tk = choreo.tracks[line]
+            val c = Math.cos(Math.toRadians(tk.rotation.at(b)))
+            // 补偿线的位置使音符落在固定轨道; 线翻转到另一侧 (余弦为负) 时左右反向, 保持轨道的屏幕位置
+            val rel = (p.lanes[lane] * ph.scaleAt(b) - tk.x.at(b)) * (if (c >= 0) 1.0 else -1.0)
+            return Note(time, end, t, rel.coerceIn(-640.0, 640.0), line, !ph.reverse)
         }
         for (i in 0 until n) notes.add(place(chosen[i].time, ends[i], types[i], laneOf[i]))
 

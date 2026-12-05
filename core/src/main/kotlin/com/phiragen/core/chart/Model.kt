@@ -12,6 +12,8 @@ data class Note(
     /** 相对所在判定线中心的横向坐标, 单位与 RPE 一致 (屏幕宽 1350) */
     val x: Double,
     val line: Int,
+    /** 音符从判定线上方落下, 为 false 时从下方来 */
+    val above: Boolean = true,
 )
 
 /** 难度档位参数 */

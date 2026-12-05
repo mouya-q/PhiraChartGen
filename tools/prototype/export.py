@@ -39,7 +39,7 @@ def rpe(ch, info, speed=10.0):
         nl = [n for n in ch['notes'] if n.line == li]
         notes = []
         for n in nl:
-            notes.append({"above": 1, "alpha": 255, "startTime": beat_triple(beat_of(n.t, ch)),
+            notes.append({"above": 1 if n.above else 2, "alpha": 255, "startTime": beat_triple(beat_of(n.t, ch)),
                           "endTime": beat_triple(beat_of(n.end if n.type == 2 else n.t, ch)),
                           "isFake": 0, "positionX": float(n.x), "size": 1.0, "speed": 1.0, "type": n.type,
                           "visibleTime": 999999.0, "yOffset": 0.0})
@@ -63,7 +63,7 @@ def pieces(*chans):
     out = []
     for a, b in zip(marks, marks[1:]):
         varying = any(abs(c.at(a) - c.at(b)) > 1e-9 for c in chans)
-        cnt = max(2, min(12, int(math.ceil((b - a) * 1.5)))) if varying else 1
+        cnt = max(2, min(16, int(math.ceil((b - a) * 8)))) if varying else 1
         for k in range(cnt): out.append((a + (b - a) * k / cnt, a + (b - a) * (k + 1) / cnt))
     return out
 
@@ -88,12 +88,12 @@ def official(ch, info, speed=10.0):
         ds = [dict(startTime=BEFORE, endTime=0, start=round(t.alpha.at(0) / 255, 3), end=round(t.alpha.at(0) / 255, 3))]
         for a, b in pieces(t.alpha): ds.append(dict(startTime=u(a), endTime=u(b), start=round(t.alpha.at(a) / 255, 3), end=round(t.alpha.at(b) / 255, 3)))
         ds.append(dict(startTime=u(last), endTime=FAR, start=round(t.alpha.at(last) / 255, 3), end=round(t.alpha.at(last) / 255, 3)))
-        above = []
+        above = []; below = []
         for n in [n for n in ch['notes'] if n.line == li]:
             hold = (n.end - n.t) / unit if n.type == 2 else 0.0
-            above.append(dict(type=n.type, time=int(round(n.t / unit)), holdTime=round(hold, 3), positionX=round(n.x / 75.9375, 4),
+            (above if n.above else below).append(dict(type=n.type, time=int(round(n.t / unit)), holdTime=round(hold, 3), positionX=round(n.x / 75.9375, 4),
                               speed=1.0, floorPosition=round(sp * n.t, 4)))
-        lines.append(dict(bpm=round(ch['bpm'], 6), notesAbove=above, notesBelow=[],
+        lines.append(dict(bpm=round(ch['bpm'], 6), notesAbove=above, notesBelow=below,
                           speedEvents=[dict(startTime=0, endTime=FAR, value=round(sp, 6), floorPosition=0.0)],
                           judgeLineMoveEvents=mv, judgeLineRotateEvents=rt, judgeLineDisappearEvents=ds))
     return {"formatVersion": 3, "offset": 0.0, "numOfNotes": len(ch['notes']), "judgeLineList": lines}
@@ -114,8 +114,8 @@ def pec(ch, info, speed=10.0):
             L.append("cf %d %.3f %.3f %d" % (li, a, b, round(t.alpha.at(b))))
     for n in ch['notes']:
         b = beat_of(n.t, ch); x = px(n.x)
-        if n.type == 2: L.append("n2 %d %.3f %.3f %.3f 1 0" % (n.line, b, beat_of(n.end, ch), x))
-        else: L.append("n%d %d %.3f %.3f 1 0" % (n.type, n.line, b, x))
+        if n.type == 2: L.append("n2 %d %.3f %.3f %.3f %d 0" % (n.line, b, beat_of(n.end, ch), x, 1 if n.above else 2))
+        else: L.append("n%d %d %.3f %.3f %d 0" % (n.type, n.line, b, x, 1 if n.above else 2))
         L.append("# 1.00"); L.append("& 1.00")
     return "\n".join(L) + "\n"
 

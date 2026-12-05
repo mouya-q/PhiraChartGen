@@ -32,15 +32,15 @@ AI 增强默认关闭. 只有在设置页打开开关并明确同意后才会生
 
 模型按乐句返回编排建议, 每项都是可选的:
 
-- `style`: 主线风格, 只能是 STEADY, PULSE, SPLIT, SPIN 之一
+- `style`: 主线风格, 只能是 STEADY, PULSE, SPLIT, SPIN, FLIP90, FLIP180, REVERSE 之一
 - `density`: 音符密度倍率, 限制在 0.4 到 1.5
-- `effects`: 装饰特效, 只能是 SWEEPERS, WHOOSH, ECHO, 每个乐句最多 2 个
+- `effects`: 装饰特效, 只能是 SWEEPERS, WHOOSH, ECHO, WINDMILL, 每个乐句最多 2 个
 
 应用只做如下处理:
 
 - 解析 JSON, 兼容代码块, 前后说明文字与推理标签, 无法解析则丢弃整个回复并回退离线生成
 - 名称不在上面的列表里, 乐句序号越界, 数值超范围的项会被忽略或限制
-- SPLIT 与 SPIN 只在高难度生效, 且与上一次大动作间隔至少 3 个乐句, 简单难度会被降级
+- SPLIT, SPIN, FLIP90, FLIP180, REVERSE 只在高难度生效 (HD 只接受 FLIP90), 且与上一次大动作间隔至少 2 到 3 个乐句, 不满足时会被降级为普通风格
 - 音符的时间始终来自本机分析, 模型只能调整密度, 判定线风格与装饰特效, 不能改变音符位置
 
 ## 失败处理
